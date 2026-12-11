@@ -71,3 +71,9 @@ A modular Python 3 and SQLite backend built for **FreightFox (Chennai)** to repl
 
     # Check PEP8 compliance
     flake8 src tests --max-line-length=100
+
+---
+
+## Execution & Test Output
+
+![FreightFox Analytics Output](reports/output.png)
