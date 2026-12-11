@@ -76,4 +76,6 @@ A modular Python 3 and SQLite backend built for **FreightFox (Chennai)** to repl
 
 ## Execution & Test Output
 
-![FreightFox Analytics Output](reports/output.png)
+![FreightFox Analytics Output 1](reports/output_1.png)
+
+![FreightFox Analytics Output 2](reports/output_2.png)
