@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.0, pytest-8.3.4, pluggy-1.7.0 -- /Users/sahil/freightfox-analytics/venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/sahil/freightfox-analytics
+plugins: Faker-33.1.0
+collecting ... collected 3 items
+
+tests/test_freightfox.py::test_foreign_key_constraint_enforced PASSED    [ 33%]
+tests/test_freightfox.py::test_check_constraint_negative_weight PASSED   [ 66%]
+tests/test_freightfox.py::test_generator_streams_scans PASSED            [100%]
+
+============================== 3 passed in 6.31s ===============================

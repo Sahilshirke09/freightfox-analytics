@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 32px; color: #1f2937; font-size: 12.5px; line-height: 1.5; }
+h1 { font-size: 18px; border-bottom: 2px solid #111827; padding-bottom: 6px; margin-bottom: 8px; }
+h2 { font-size: 14px; color: #1d4ed8; margin-top: 16px; border-bottom: 1px solid #e5e7eb; padding-bottom: 3px; }
+h3 { font-size: 12.5px; color: #111827; margin-top: 12px; }
+p, li { margin: 5px 0; }
+code { background: #f3f4f6; padding: 1px 4px; border-radius: 3px; font-family: Menlo, monospace; font-size: 11px; }
+pre { background: #f3f4f6; border: 1px solid #d1d5db; padding: 10px; border-radius: 5px; font-family: Menlo, monospace; font-size: 11px; overflow-x: auto; }
+.page-break { page-break-before: always; }
+</style></head><body><h1>FreightFox (Chennai) – Shipment Tracking & Delivery Analytics (Case Study No. 40)</h1>
+<p><strong>Author:</strong> Sahil Surendra Shirke (Roll No: 150097926011) | <strong>Stack:</strong> Python 3, SQLite (3NF), Pandas, Pytest, Flake8</p>
+<h2>1. Problem Context & 3NF Relational Database Design</h2>
+<p>FreightFox operates 20 hubs across Chennai handling ~40,000 shipments/month. Manual status tracking caused lost parcels and missed SLAs. The schema is normalized to <strong>Third Normal Form (3NF)</strong> across 7 tables with <code>PRAGMA foreign_keys = ON</code>:</p>
+<li><strong>hubs:</strong> Stores Chennai hub metadata (<code>hub_code UNIQUE</code>, zone <code>CHECK</code>). Eliminates hub name duplication.</li>
+<li><strong>routes:</strong> Separates origin/destination hub pairs, distance, and SLA hours (<code>origin_hub_id != dest_hub_id</code>).</li>
+<li><strong>drivers & vehicles:</strong> 1:1 assignment via <code>driver_id UNIQUE</code>; isolates fleet attributes from shipment records.</li>
+<li><strong>shipments:</strong> Core parcel entity with <code>tracking_no UNIQUE</code>, positive weight <code>CHECK</code>, and status state constraints.</li>
+<li><strong>hub_scans:</strong> Event log (<code>ARRIVAL</code>, <code>DEPARTURE</code>, <code>HOLD</code>) removing multi-valued scan timestamps from <code>shipments</code>.</li>
+<li><strong>weather_logs:</strong> Keyed by <code>weather_date</code> (Open-Meteo API); avoids transitive weather dependency on shipment timestamps.</li>
+<h2>2. ETL Pipeline, Generator Pattern & Analytics Cross-Check</h2>
+<li><strong>Generator Scan Reader:</strong> <code>read_daily_scans_generator()</code> uses <code>yield</code> to stream daily scan CSVs row-by-row in O(1) memory.</li>
+<li><strong>Pandas Cleaning:</strong> Deduplicated 1,280 raw rows down to <strong>1250</strong> unique shipments, standardized hub names, and engineered <code>transit_hours</code> and <code>is_late</code>.</li>
+<li><strong>Idempotency Verification:</strong> Run 1 count = <strong>1250</strong> | Run 2 count = <strong>1250</strong> (0 duplicate rows inserted).</li>
+<li><strong>Business Question (>48h Stuck Shipments):</strong> SQL View <code>vw_stuck_shipments_48h</code> found <strong>261</strong> stuck shipments; independent Pandas cross-check found <strong>261</strong> (exact match).</li>
+<h3>Top Stuck Shipments (>48 Hours at Hub)</h3>
+<pre>tracking_no hub_code        hub_name            zone        arrival_time  hours_at_hub current_status
+  FFX100435   CHN-19    Mylapore Hub Central Chennai 2026-12-01 10:00:00         254.0        DELAYED
+  FFX100054   CHN-12 Poonamallee Hub    West Chennai 2026-12-01 14:00:00         250.0         AT_HUB
+  FFX100279   CHN-18       Avadi Hub    West Chennai 2026-12-01 15:00:00         249.0        DELAYED
+  FFX100344   CHN-14      Egmore Hub Central Chennai 2026-12-01 17:00:00         247.0         AT_HUB
+  FFX101218   CHN-01      Guindy Hub   South Chennai 2026-12-01 18:00:00         246.0        DELAYED
+  FFX100205   CHN-14      Egmore Hub Central Chennai 2026-12-01 20:00:00         244.0         AT_HUB
+</pre>
+<div class="page-break"></div>
+<h2>3. Index Optimization (EXPLAIN QUERY PLAN) & Weather Impact</h2>
+<pre>Before Index: ['SCAN hub_scans']
+After Index:  ['SEARCH hub_scans USING INDEX idx_hub_scans_type_time (scan_type=? AND scanned_at<?)']
+</pre>
+<pre>     weather  total_shipments  delayed_shipments
+Clear/Normal             1250                112
+</pre>
+<h2>4. Code Quality Evidence, Limitations & AI Disclosure</h2>
+<pre>============================= test session starts ==============================
+platform darwin -- Python 3.15.0, pytest-8.3.4, pluggy-1.7.0 -- /Users/sahil/freightfox-analytics/venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/sahil/freightfox-analytics
+plugins: Faker-33.1.0
+collecting ... collected 3 items
+
+tests/test_freightfox.py::test_foreign_key_constraint_enforced PASSED    [ 33%]
+tests/test_freightfox.py::test_check_constraint_negative_weight PASSED   [ 66%]
+tests/test_freightfox.py::test_generator_streams_scans PASSED            [100%]
+
+============================== 3 passed in 6.31s ===============================
+</pre>
+<pre>Flake8 Output: 0 PEP8 warnings/errors found.
+</pre>
+<p><strong>Limitations:</strong> SQLite uses database-level write locking, which would bottleneck under concurrent hub scanners at full 40,000 shipments/month scale (migrating to PostgreSQL with connection pooling resolves this). Weather enrichment uses city-center Chennai coordinates rather than individual hub micro-zones.</p>
+<p><strong>AI Tool Disclosure:</strong> Gemini was used to scaffold initial SQL schema structure, synthetic data generation logic, and pytest boilerplate. All code was inspected, executed, debugged, and verified locally on macOS.</p></body></html>
